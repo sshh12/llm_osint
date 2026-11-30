@@ -1,3 +1,6 @@
+import os
+
+import requests
 from langchain.utilities import GoogleSerperAPIWrapper
 from langchain.agents import Tool
 
@@ -60,8 +63,62 @@ class GoogleSerperSearchWrapper(GoogleSerperAPIWrapper):
         return "\n\n".join(snippets)
 
 
-def get_search_tool(**kwargs) -> Tool:
-    search = GoogleSerperSearchWrapper(**kwargs)
+KEENABLE_SEARCH_URL = "https://api.keenable.ai/v1/search"
+
+
+@cache_utils.cache_func
+def _keenable_search(query: str, k: int) -> str:
+    try:
+        resp = requests.post(
+            KEENABLE_SEARCH_URL,
+            headers={"X-API-Key": os.environ["KEENABLE_API_KEY"], "Content-Type": "application/json"},
+            json={"query": query, "max_results": k},
+            timeout=30,
+        )
+        resp.raise_for_status()
+        results = resp.json().get("results", [])
+    except Exception as e:
+        return f"Search failed for {query!r}: {e}. Try a simpler query."
+
+    snippets = [
+        f'{r.get("title", "")}: {" ".join(r.get("snippet", "").split())} (link {r["url"]})'
+        for r in results[:k]
+        if r.get("url")
+    ]
+    if len(snippets) == 0:
+        return "No good results found"
+    return "\n\n".join(snippets)
+
+
+class KeenableSearchWrapper:
+    """Search with Keenable (https://docs.keenable.ai) instead of Serper.
+
+    Needs KEENABLE_API_KEY. Keenable accepts quotes and site: in queries,
+    so no sanitizing is needed.
+    """
+
+    def __init__(self, k: int = 10):
+        if not os.environ.get("KEENABLE_API_KEY"):
+            raise ValueError("KEENABLE_API_KEY is not set")
+        self.k = k
+
+    def run(self, query: str) -> str:
+        return _keenable_search(query, self.k)
+
+
+def get_search_tool(provider: str = None, **kwargs) -> Tool:
+    """Build the search tool.
+
+    `provider` is "serper" (default) or "keenable". When not passed, it is read
+    from the LLM_OSINT_SEARCH_PROVIDER env var, falling back to "serper".
+    """
+    provider = (provider or os.environ.get("LLM_OSINT_SEARCH_PROVIDER") or "serper").lower()
+    if provider == "keenable":
+        search = KeenableSearchWrapper(**kwargs)
+    elif provider == "serper":
+        search = GoogleSerperSearchWrapper(**kwargs)
+    else:
+        raise ValueError(f"Unknown search provider {provider!r}; use 'serper' or 'keenable'")
     return Tool(
         name="search_term",
         func=search.run,
