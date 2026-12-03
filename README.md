@@ -317,3 +317,5 @@ SCRAPINGBEE_API_KEY=
 ```
 
 Note: Both serper and scraping bee provide free trial usage of the APIs that should be good enough to run this a few times.
+
+Optional: to search with [Keenable](https://docs.keenable.ai) instead of serper, set `LLM_OSINT_SEARCH_PROVIDER=keenable` and `KEENABLE_API_KEY=` (or call `get_search_tool(provider="keenable")`). Serper stays the default.
