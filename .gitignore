@@ -132,3 +132,5 @@ script.py
 cache/*
 *.txt
 *.bat
+# llm_osint notebook results (gathered personal data)
+runs/

@@ -5,3 +5,5 @@ requests
 bs4
 langchain-community
 langchain-openai
+langchain-classic
+langchain-google-genai
