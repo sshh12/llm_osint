@@ -1,8 +1,8 @@
 from typing import List, Optional
 
-from langchain.agents import Tool, AgentExecutor, create_tool_calling_agent
-from langchain.memory.chat_memory import BaseChatMemory
-from langchain.memory import ConversationBufferMemory
+from langchain_classic.agents import Tool, AgentExecutor, create_tool_calling_agent
+from langchain_classic.memory.chat_memory import BaseChatMemory
+from langchain_classic.memory import ConversationBufferMemory
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from llm_osint import llm
@@ -44,6 +44,10 @@ def build_web_agent(
         verbose=True,
         handle_parsing_errors=True,
         max_iterations=15,
+        # Keep the tool calls and their results: when the agent hits max_iterations, LangChain
+        # replaces its answer with "Agent stopped due to max iterations.", and these steps are
+        # all that is left to write the findings from (see knowledge_agent.run_chain_with_retries).
+        return_intermediate_steps=True,
     )
     executor_kwargs.update(custom_agent_kwargs)
     return AgentExecutor(**executor_kwargs)

@@ -1,8 +1,8 @@
 import os
 
 import requests
-from langchain.utilities import GoogleSerperAPIWrapper
-from langchain.agents import Tool
+from langchain_community.utilities.google_serper import GoogleSerperAPIWrapper
+from langchain_core.tools import Tool
 
 from llm_osint import cache_utils
 

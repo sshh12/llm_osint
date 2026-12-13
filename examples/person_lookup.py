@@ -1,5 +1,6 @@
 """
 $ python examples\person_lookup.py "Jeff Bezos"
+$ python examples\person_lookup.py "Jeff Bezos" --model gemini-3.1-flash-lite --fast-model gemini-3.1-flash-lite
 """
 import re
 from llm_osint.tools.search import get_search_tool
@@ -60,7 +61,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
     parser.add_argument("--ask")
+    parser.add_argument("--model", help="main model, e.g. gpt-5.5 or gemini-3.1-flash-lite (Gemini needs GOOGLE_API_KEY)")
+    parser.add_argument("--fast-model", help="page-summarizing model, e.g. gpt-5.4-mini or gemini-3.1-flash-lite")
     args = parser.parse_args()
+
+    if args.model:
+        llm.default_llm_options["model"] = args.model
+    if args.fast_model:
+        llm.default_fast_llm_options["model"] = args.fast_model
 
     fn = re.sub(r"[^\w]", "", args.name).lower() + ".txt"
 
@@ -70,4 +78,4 @@ if __name__ == "__main__":
 
     if args.ask:
         model = llm.get_default_llm()
-        print(model.invoke(ASK_PROMPT.format(name=args.name, internet_content=content, question=args.ask)).content)
+        print(model.invoke(ASK_PROMPT.format(name=args.name, internet_content=content, question=args.ask)).text)
