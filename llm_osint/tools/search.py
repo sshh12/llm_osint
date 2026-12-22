@@ -106,19 +106,71 @@ class KeenableSearchWrapper:
         return _keenable_search(query, self.k)
 
 
+FIRECRAWL_SEARCH_URL = "https://api.firecrawl.dev/v2/search"
+FIRECRAWL_ORIGIN = "llm_osint"
+
+
+@cache_utils.cache_func
+def _firecrawl_search(query: str, k: int) -> str:
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    api_key = os.environ.get("FIRECRAWL_API_KEY", "").strip()
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    try:
+        resp = requests.post(
+            FIRECRAWL_SEARCH_URL,
+            headers=headers,
+            json={"query": query, "limit": k, "origin": FIRECRAWL_ORIGIN},
+            timeout=30,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        if payload.get("success") is False:
+            raise ValueError(payload.get("error") or "Firecrawl search failed")
+        data = payload.get("data") or {}
+        results = data.get("web", []) if isinstance(data, dict) else data
+    except Exception as e:
+        return f"Search failed for {query!r}: {e}. Try a simpler query."
+
+    snippets = [
+        f'{r.get("title", "")}: {" ".join((r.get("description") or r.get("snippet") or "").split())} (link {r["url"]})'
+        for r in results[:k]
+        if isinstance(r, dict) and r.get("url")
+    ]
+    if len(snippets) == 0:
+        return "No good results found"
+    return "\n\n".join(snippets)
+
+
+class FirecrawlSearchWrapper:
+    """Search with Firecrawl (https://docs.firecrawl.dev/api-reference/endpoint/search) instead of Serper.
+
+    Uses FIRECRAWL_API_KEY when set; otherwise runs keyless within Firecrawl's daily per-IP limits.
+    Firecrawl accepts quotes and site: in queries, so no sanitizing is needed.
+    """
+
+    def __init__(self, k: int = 10):
+        self.k = k
+
+    def run(self, query: str) -> str:
+        return _firecrawl_search(query, self.k)
+
+
 def get_search_tool(provider: str = None, **kwargs) -> Tool:
     """Build the search tool.
 
-    `provider` is "serper" (default) or "keenable". When not passed, it is read
-    from the LLM_OSINT_SEARCH_PROVIDER env var, falling back to "serper".
+    `provider` is "serper" (default), "keenable", or "firecrawl". When not passed,
+    it is read from the LLM_OSINT_SEARCH_PROVIDER env var, falling back to "serper".
     """
     provider = (provider or os.environ.get("LLM_OSINT_SEARCH_PROVIDER") or "serper").lower()
     if provider == "keenable":
         search = KeenableSearchWrapper(**kwargs)
+    elif provider == "firecrawl":
+        search = FirecrawlSearchWrapper(**kwargs)
     elif provider == "serper":
         search = GoogleSerperSearchWrapper(**kwargs)
     else:
-        raise ValueError(f"Unknown search provider {provider!r}; use 'serper' or 'keenable'")
+        raise ValueError(f"Unknown search provider {provider!r}; use 'serper', 'keenable', or 'firecrawl'")
     return Tool(
         name="search_term",
         func=search.run,

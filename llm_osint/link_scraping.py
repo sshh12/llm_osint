@@ -6,10 +6,36 @@ from bs4 import BeautifulSoup
 from llm_osint import cache_utils
 
 MAX_LINK_LEN = 120
+FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape"
+FIRECRAWL_ORIGIN = "llm_osint"
+
+
+def _scrape_with_firecrawl(url: str) -> str:
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    api_key = os.environ.get("FIRECRAWL_API_KEY", "").strip()
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    resp = requests.post(
+        FIRECRAWL_SCRAPE_URL,
+        headers=headers,
+        json={"url": url, "formats": ["html"], "origin": FIRECRAWL_ORIGIN},
+        timeout=30,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    if payload.get("success") is False:
+        raise RuntimeError(payload.get("error") or "Firecrawl scrape failed")
+    data = payload.get("data") or {}
+    return data.get("html") or data.get("markdown") or ""
 
 
 @cache_utils.cache_func
-def scrape_text(url: str, retries: Optional[int] = 2) -> str:
+def scrape_text(url: str, retries: Optional[int] = 2, provider: Optional[str] = None) -> str:
+    scrape_provider = (provider or os.environ.get("LLM_OSINT_SCRAPE_PROVIDER") or "scrapingbee").lower()
+    if scrape_provider == "firecrawl":
+        return _scrape_with_firecrawl(url)
+    if scrape_provider != "scrapingbee":
+        raise ValueError(f"Unknown scrape provider {scrape_provider!r}; use 'scrapingbee' or 'firecrawl'")
     try:
         resp = requests.get(
             url="https://app.scrapingbee.com/api/v1/",
@@ -22,7 +48,7 @@ def scrape_text(url: str, retries: Optional[int] = 2) -> str:
         )
     except RuntimeError as e:
         if retries > 0:
-            return scrape_text(url, retries=retries - 1)
+            return scrape_text(url, retries=retries - 1, provider=provider)
         else:
             raise e
     return resp.text
