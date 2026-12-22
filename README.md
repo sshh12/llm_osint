@@ -319,3 +319,5 @@ SCRAPINGBEE_API_KEY=
 Note: Both serper and scraping bee provide free trial usage of the APIs that should be good enough to run this a few times.
 
 Optional: to search with [Keenable](https://docs.keenable.ai) instead of serper, set `LLM_OSINT_SEARCH_PROVIDER=keenable` and `KEENABLE_API_KEY=` (or call `get_search_tool(provider="keenable")`). Serper stays the default.
+
+Optional: to search and scrape with [Firecrawl](https://docs.firecrawl.dev/api-reference/endpoint/search) instead of serper/scrapingbee, set `LLM_OSINT_SEARCH_PROVIDER=firecrawl` (and optionally `LLM_OSINT_SCRAPE_PROVIDER=firecrawl` for page reading). Requests work keyless within daily per-IP limits, or set `FIRECRAWL_API_KEY=` for higher rate limits and access to people and public records data providers via [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/public-records). Serper and ScrapingBee stay the defaults.
